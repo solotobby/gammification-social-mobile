@@ -27,8 +27,7 @@ import { BackButton } from '../../../src/components/ui/BackButton';
 import { GradientButton } from '../../../src/components/ui/GradientButton';
 import { ScreenBackground } from '../../../src/components/ui/ScreenBackground';
 import { type MediaItem } from '../../../src/data/community';
-import { limitsFor } from '../../../src/data/postLimits';
-import { useMe } from '../../../src/hooks/useMe';
+import { usePostLimits } from '../../../src/hooks/usePostLimits';
 import { usePost, useUpdatePost } from '../../../src/hooks/useTimeline';
 import { useFeedbackStore } from '../../../src/stores/feedbackStore';
 import { useTheme } from '../../../src/theme/ThemeProvider';
@@ -73,8 +72,7 @@ export default function EditPostScreen() {
   const apiPost = cached ?? query.data?.post;
   const post = apiPost ? toPost(apiPost) : undefined;
 
-  const { data: me } = useMe();
-  const limits = limitsFor(me?.level);
+  const limits = usePostLimits();
   const capped = Number.isFinite(limits.maxChars);
 
   const updatePost = useUpdatePost();
@@ -140,6 +138,7 @@ export default function EditPostScreen() {
       mediaTypes: ['videos'],
       allowsMultipleSelection: false,
       quality: 0.8,
+      videoMaxDuration: limits.maxVideoSeconds,
     });
     if (result.canceled || !result.assets?.length) return;
     setVideo(result.assets[0]);

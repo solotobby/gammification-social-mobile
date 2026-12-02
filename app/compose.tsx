@@ -24,8 +24,8 @@ import { GradientButton } from '../src/components/ui/GradientButton';
 import { HashtagSpans } from '../src/components/ui/HashtagText';
 import { ScreenBackground } from '../src/components/ui/ScreenBackground';
 import { type MediaItem } from '../src/data/community';
-import { limitsFor } from '../src/data/postLimits';
 import { useMe } from '../src/hooks/useMe';
+import { usePostLimits } from '../src/hooks/usePostLimits';
 import { useCreatePost } from '../src/hooks/useTimeline';
 import { useAuthStore } from '../src/stores/authStore';
 import { useFeedbackStore } from '../src/stores/feedbackStore';
@@ -35,9 +35,11 @@ import { FONT } from '../src/theme/fonts';
 /**
  * Compose modal — posts to the timeline API as multipart form data (`content`
  * plus optional `images[]` or a single `video`). What can be attached depends
- * on the account level from /user/me: Basic is text-only (160 chars), Creator
- * adds up to 1 photo, Influencer up to 4 photos or 1 video. The limits are
- * shown up front and enforced here so the user hits them before the request.
+ * on the account level (see `usePostLimits`): every level can attach photos or
+ * a video since 2026-12-02 — Basic 160 chars + 1 photo or 1 video, Creator
+ * unlimited text + 1 photo or 1 video, Influencer up to 4 photos or 1 video.
+ * The limits are shown up front and enforced here so the user hits them
+ * before the request.
  */
 export default function ComposeScreen() {
   const { colors, radius, spacing } = useTheme();
@@ -49,7 +51,7 @@ export default function ComposeScreen() {
 
   const { data: me } = useMe();
   const myAvatar = me?.user.avatar ?? null;
-  const limits = limitsFor(me?.level);
+  const limits = usePostLimits();
   const capped = Number.isFinite(limits.maxChars);
 
   const [body, setBody] = useState('');
@@ -138,6 +140,7 @@ export default function ComposeScreen() {
       mediaTypes: ['videos'],
       allowsMultipleSelection: false,
       quality: 0.8,
+      videoMaxDuration: limits.maxVideoSeconds,
     });
     if (result.canceled || !result.assets?.length) return;
     setVideo(result.assets[0]);
@@ -322,25 +325,21 @@ export default function ComposeScreen() {
           >
             <Ionicons name="information-circle" size={18} color={colors.brand} />
             <Text style={[styles.tierText, { color: colors.text }]}>
+              As {limits.level === 'Influencer' ? 'an' : 'a'}{' '}
+              <Text style={styles.tierEmphasis}>{limits.level}</Text> member you can post{' '}
+              {limits.mediaSummary.charAt(0).toLowerCase() + limits.mediaSummary.slice(1)}.
+              {limits.maxVideos > 0 && limits.maxImages > 0
+                ? ' Photos and a video can’t be mixed in one post.'
+                : ''}
               {limits.level === 'Basic' ? (
                 <>
-                  As a Basic member you can post{' '}
-                  <Text style={styles.tierEmphasis}>text only (up to 160 characters)</Text>.{' '}
+                  {' '}
                   <Text style={{ color: colors.brand }} onPress={() => router.push('/upgrade')}>
                     Upgrade
                   </Text>{' '}
-                  to add photos and videos.
+                  for unlimited text.
                 </>
-              ) : (
-                <>
-                  As {limits.level === 'Influencer' ? 'an' : 'a'}{' '}
-                  <Text style={styles.tierEmphasis}>{limits.level}</Text> you can post{' '}
-                  {limits.mediaSummary.replace(/^Unlimited text and /, 'unlimited text with ')}.
-                  {limits.maxVideos > 0 && limits.maxImages > 0
-                    ? ' Photos and a video can’t be mixed in one post.'
-                    : ''}
-                </>
-              )}
+              ) : null}
             </Text>
           </View>
 
